@@ -1,0 +1,4 @@
+version: 1
+bundleID: io.github.hanif-page.sheaf
+product: SheafApp
+infoPath: Sources/SheafApp/Info.plist

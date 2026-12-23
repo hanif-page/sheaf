@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>Sheaf</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>UIFileSharingEnabled</key>
+    <true/>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>Sheaf uses the camera only to scan paper documents into PDFs. Nothing leaves your iPhone unless you turn on Google Drive sync.</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UIApplicationShortcutItems</key>
+    <array>
+        <dict>
+            <key>UIApplicationShortcutItemType</key>
+            <string>io.github.hanif-page.sheaf.scan-now</string>
+            <key>UIApplicationShortcutItemTitle</key>
+            <string>Scan Now</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key>
+            <string>doc.viewfinder</string>
+        </dict>
+    </array>
+</dict>
+</plist>
