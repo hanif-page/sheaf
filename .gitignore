@@ -1,0 +1,38 @@
+# Swift Package Manager & Build Artifacts
+.build/
+.swiftpm/
+Packages/
+Package.resolved.local
+*.xcodeproj/
+*.xcworkspace/
+DerivedData/
+
+# xtool Build, Signing & Packaging Outputs
+.xtool/
+xtool/
+*.ipa
+*.app/
+*.dSYM/
+*.mobileprovision
+*.p12
+*.cer
+*.pem
+*.xip
+
+# Secrets & Local OAuth Configuration (NEVER commit real credentials)
+Config/Secrets.plist
+Config/*.local.plist
+Config/*.xcconfig.local
+GoogleService-Info.plist
+.env
+.env.*
+
+# Editor & OS Files
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+__pycache__/
+*.pyc
