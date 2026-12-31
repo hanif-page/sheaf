@@ -1,0 +1,99 @@
+name: Sheaf
+options:
+  bundleIdPrefix: io.github.hanif-page
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  SheafCore:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/SheafCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hanif-page.sheaf.core
+        GENERATE_INFOPLIST_FILE: "YES"
+        DEFINES_MODULE: "YES"
+
+  SheafUI:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/SheafUI
+    dependencies:
+      - target: SheafCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hanif-page.sheaf.ui
+        GENERATE_INFOPLIST_FILE: "YES"
+        DEFINES_MODULE: "YES"
+
+  Sheaf:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/SheafApp
+        excludes:
+          - Info.plist
+    dependencies:
+      - target: SheafCore
+      - target: SheafUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hanif-page.sheaf
+        GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_FILE: Sources/SheafApp/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: "NO"
+
+  SheafCoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/SheafCoreTests
+    dependencies:
+      - target: SheafCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hanif-page.sheaf.core-tests
+        GENERATE_INFOPLIST_FILE: "YES"
+
+  SheafUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Tests/SheafUITests
+    dependencies:
+      - target: Sheaf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.hanif-page.sheaf.ui-tests
+        GENERATE_INFOPLIST_FILE: "YES"
+        TEST_TARGET_NAME: Sheaf
+
+schemes:
+  Sheaf:
+    build:
+      targets:
+        SheafCore: all
+        SheafUI: all
+        Sheaf: all
+        SheafCoreTests: [test]
+        SheafUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SheafCoreTests
+        - SheafUITests
