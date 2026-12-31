@@ -28,6 +28,12 @@ jobs:
       - name: Show Swift version
         run: swift --version
 
+      - name: Install python3 for static and hook checks
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3
+          python3 --version
+
       - name: Run static architecture, plist, hook, and secret checks
         run: |
           python3 - <<'PY'
