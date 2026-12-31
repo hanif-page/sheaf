@@ -1,4 +1,4 @@
-"""Post-Stage Parallel Verification Workflow (No CI/CD — Local Quality Audit).
+"""Post-Stage Parallel Verification Workflow (Local + GitHub Actions CI Audit).
 
 Invoke via:
   run_workflow(
@@ -16,27 +16,28 @@ CHECKS = [
         "prompt": (
             "Verify SheafCore unit tests and Linux build isolation:\n"
             "1. Check that `Sources/SheafCore/` has zero imports of UIKit, SwiftUI, VisionKit, PDFKit, PhotosUI, or CoreImage.\n"
-            "2. If `swift` is installed on PATH, run `swift test` and report exact pass/fail counts; otherwise report 'swift not installed yet'.\n"
+            "2. Source `$HOME/.local/share/swiftly/env.sh` and run `swift test`, reporting exact pass/fail counts.\n"
             "Return concise findings."
         ),
     },
     {
         "name": "ui-token-audit",
         "prompt": (
-            "Audit `Sources/SheafUI/` (if present) for design-system & Swift 6 discipline:\n"
+            "Audit `Sources/SheafUI/` for design-system & Swift 6 discipline:\n"
             "1. Flag any hardcoded hex color literals outside `SheafColors.swift` / `Assets.xcassets`.\n"
             "2. Flag any force unwraps (`!`) or `nonisolated(unsafe)`.\n"
-            "3. Verify iOS-only files are guarded appropriately and reuse DesignSystem components.\n"
+            "3. Verify iOS-only files are guarded with `#if os(iOS)` and reuse DesignSystem components.\n"
             "Return concise findings."
         ),
     },
     {
-        "name": "git-secrets-audit",
+        "name": "git-secrets-ci-audit",
         "prompt": (
-            "Audit git cleanliness and secret hygiene:\n"
-            "1. Run `git status --short` and check no `.build/`, `.xtool/`, `*.ipa`, or `Config/Secrets.plist` is tracked or staged.\n"
+            "Audit git cleanliness, secret hygiene, and GitHub Actions status:\n"
+            "1. Run `git status --short` and check no `.build/`, `.xtool/`, `*.xcodeproj/`, `*.ipa`, or `Config/Secrets.plist` is tracked or staged.\n"
             "2. Verify no real Google OAuth Client IDs exist in tracked files.\n"
             "3. Verify recent commit messages follow Conventional Commits (`<type>(<scope>): <summary>`).\n"
+            "4. If `$HOME/.local/bin/gh auth status` succeeds, report latest GitHub Actions run status via `gh run list --limit 4`.\n"
             "Return concise findings."
         ),
     },
