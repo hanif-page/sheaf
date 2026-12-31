@@ -54,6 +54,36 @@ public struct LibraryView: View {
     }
 
     public var body: some View {
+        let base = mainContent
+            .background(SheafColors.bgPrimary.ignoresSafeArea())
+            .navigationTitle(navigationTitleText)
+            .navigationBarTitleDisplayMode(.large)
+            .searchable(text: $store.searchQuery, prompt: "Search")
+            .onChange(of: store.searchQuery) { _, _ in
+                store.updateSearch()
+            }
+            .onSubmit(of: .search) {
+                store.recordRecentSearch(store.searchQuery)
+            }
+            .toolbar { toolbarContent }
+            .navigationDestination(isPresented: $showTrash) {
+                RecentlyDeletedView(store: store)
+            }
+            .navigationDestination(item: $openedDocument) { doc in
+                DocumentViewerView(store: store, document: doc)
+            }
+
+        return attachAlertsAndSheets(to: base)
+    }
+
+    private var navigationTitleText: String {
+        if isSelecting {
+            return selectedPaths.isEmpty ? "Select Items" : "\(selectedPaths.count) Selected"
+        }
+        return screenTitle
+    }
+
+    private var mainContent: some View {
         ZStack(alignment: .bottom) {
             contentList
 
@@ -74,146 +104,141 @@ public struct LibraryView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            if isSelecting {
-                FloatingToolbar(items: [
-                    ToolbarActionItem(title: "Move", systemImage: SheafSymbols.folder, isDisabled: selectedPaths.isEmpty),
-                    ToolbarActionItem(title: "Duplicate", systemImage: SheafSymbols.duplicate, isDisabled: selectedPaths.isEmpty),
-                    ToolbarActionItem(title: "Delete", systemImage: SheafSymbols.trash, isDestructive: true, isDisabled: selectedPaths.isEmpty),
-                ]) { item in
-                    handleSelectionAction(item.title)
-                }
-                .padding(.bottom, SheafSpacing.md)
-            } else {
-                ScanFAB(
-                    label: "Scan",
-                    subtitle: folderPath.isEmpty ? nil : "into \(screenTitle)"
-                ) {
-                    onScanTapped(folderPath)
-                }
-                .padding(.bottom, SheafSpacing.md)
+            bottomBar
+        }
+    }
+
+    @ViewBuilder
+    private var bottomBar: some View {
+        if isSelecting {
+            FloatingToolbar(items: [
+                ToolbarActionItem(title: "Move", systemImage: SheafSymbols.folder, isDisabled: selectedPaths.isEmpty),
+                ToolbarActionItem(title: "Duplicate", systemImage: SheafSymbols.duplicate, isDisabled: selectedPaths.isEmpty),
+                ToolbarActionItem(title: "Delete", systemImage: SheafSymbols.trash, isDestructive: true, isDisabled: selectedPaths.isEmpty),
+            ]) { item in
+                handleSelectionAction(item.title)
             }
+            .padding(.bottom, SheafSpacing.md)
+        } else {
+            ScanFAB(
+                label: "Scan",
+                subtitle: folderPath.isEmpty ? nil : "into \(screenTitle)"
+            ) {
+                onScanTapped(folderPath)
+            }
+            .padding(.bottom, SheafSpacing.md)
         }
-        .background(SheafColors.bgPrimary.ignoresSafeArea())
-        .navigationTitle(isSelecting ? (selectedPaths.isEmpty ? "Select Items" : "\(selectedPaths.count) Selected") : screenTitle)
-        .navigationBarTitleDisplayMode(.large)
-        .searchable(text: $store.searchQuery, prompt: "Search")
-        .onChange(of: store.searchQuery) { _, _ in
-            store.updateSearch()
-        }
-        .onSubmit(of: .search) {
-            store.recordRecentSearch(store.searchQuery)
-        }
-        .toolbar {
-            if isSelecting {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(selectedPaths.count == visibleDocuments.count && !visibleDocuments.isEmpty ? "Deselect All" : "Select All") {
-                        if selectedPaths.count == visibleDocuments.count {
-                            selectedPaths.removeAll()
-                        } else {
-                            selectedPaths = Set(visibleDocuments.map(\.relativePath))
-                        }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") {
-                        isSelecting = false
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        if isSelecting {
+            ToolbarItem(placement: .topBarLeading) {
+                Button(selectedPaths.count == visibleDocuments.count && !visibleDocuments.isEmpty ? "Deselect All" : "Select All") {
+                    if selectedPaths.count == visibleDocuments.count {
                         selectedPaths.removeAll()
+                    } else {
+                        selectedPaths = Set(visibleDocuments.map(\.relativePath))
                     }
-                    .fontWeight(.semibold)
-                }
-            } else {
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    sortMenu
-                    moreMenu
                 }
             }
-        }
-        .navigationDestination(isPresented: $showTrash) {
-            RecentlyDeletedView(store: store)
-        }
-        .navigationDestination(item: $openedDocument) { doc in
-            DocumentViewerView(store: store, document: doc)
-        }
-        .sheet(isPresented: Binding(
-            get: { moveTargets != nil },
-            set: { if !$0 { moveTargets = nil } }
-        )) {
-            if let paths = moveTargets {
-                MoveToFolderSheet(
-                    store: store,
-                    itemCount: paths.count,
-                    currentFolder: folderPath
-                ) { destination in
-                    store.moveItems(paths, toFolder: destination)
-                    moveTargets = nil
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Done") {
                     isSelecting = false
                     selectedPaths.removeAll()
                 }
+                .fontWeight(.semibold)
+            }
+        } else {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                sortMenu
+                moreMenu
             }
         }
-        .alert("New Folder", isPresented: $showNewFolderAlert) {
-            TextField("Folder name", text: $newFolderName)
-            Button("Cancel", role: .cancel) {
-                newFolderName = ""
-                newFolderError = nil
+    }
+
+    private func attachAlertsAndSheets<V: View>(to view: V) -> some View {
+        view
+            .sheet(isPresented: Binding(
+                get: { moveTargets != nil },
+                set: { if !$0 { moveTargets = nil } }
+            )) {
+                if let paths = moveTargets {
+                    MoveToFolderSheet(
+                        store: store,
+                        itemCount: paths.count,
+                        currentFolder: folderPath
+                    ) { destination in
+                        store.moveItems(paths, toFolder: destination)
+                        moveTargets = nil
+                        isSelecting = false
+                        selectedPaths.removeAll()
+                    }
+                }
             }
-            Button("Create") {
-                if let error = store.createFolder(named: newFolderName, in: folderPath) {
-                    newFolderError = error
-                    showNewFolderAlert = true
-                } else {
+            .alert("New Folder", isPresented: $showNewFolderAlert) {
+                TextField("Folder name", text: $newFolderName)
+                Button("Cancel", role: .cancel) {
                     newFolderName = ""
                     newFolderError = nil
                 }
+                Button("Create") {
+                    if let error = store.createFolder(named: newFolderName, in: folderPath) {
+                        newFolderError = error
+                        showNewFolderAlert = true
+                    } else {
+                        newFolderName = ""
+                        newFolderError = nil
+                    }
+                }
+            } message: {
+                if let newFolderError {
+                    Text(newFolderError)
+                }
             }
-        } message: {
-            if let newFolderError {
-                Text(newFolderError)
-            }
-        }
-        .alert("Rename Document", isPresented: Binding(
-            get: { renameTarget != nil },
-            set: { if !$0 { renameTarget = nil; renameError = nil } }
-        )) {
-            TextField("Document name", text: $renameDraft)
-            Button("Cancel", role: .cancel) {
-                renameTarget = nil
-                renameError = nil
-            }
-            Button("Save") {
-                guard let target = renameTarget else { return }
-                if let error = store.renameDocument(at: target.relativePath, to: renameDraft) {
-                    renameError = error
-                } else {
+            .alert("Rename Document", isPresented: Binding(
+                get: { renameTarget != nil },
+                set: { if !$0 { renameTarget = nil; renameError = nil } }
+            )) {
+                TextField("Document name", text: $renameDraft)
+                Button("Cancel", role: .cancel) {
                     renameTarget = nil
                     renameError = nil
                 }
-            }
-        } message: {
-            if let renameError {
-                Text(renameError)
-            }
-        }
-        .confirmationDialog(
-            deleteTarget.map { "Move \"\($0.title)\" to Recently Deleted?" } ?? "Delete document?",
-            isPresented: Binding(
-                get: { deleteTarget != nil },
-                set: { if !$0 { deleteTarget = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                if let target = deleteTarget {
-                    store.deleteItem(at: target.relativePath, in: folderPath)
-                    deleteTarget = nil
+                Button("Save") {
+                    guard let target = renameTarget else { return }
+                    if let error = store.renameDocument(at: target.relativePath, to: renameDraft) {
+                        renameError = error
+                    } else {
+                        renameTarget = nil
+                        renameError = nil
+                    }
+                }
+            } message: {
+                if let renameError {
+                    Text(renameError)
                 }
             }
-            Button("Cancel", role: .cancel) {
-                deleteTarget = nil
+            .confirmationDialog(
+                deleteTarget.map { "Move \"\($0.title)\" to Recently Deleted?" } ?? "Delete document?",
+                isPresented: Binding(
+                    get: { deleteTarget != nil },
+                    set: { if !$0 { deleteTarget = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) {
+                    if let target = deleteTarget {
+                        store.deleteItem(at: target.relativePath, in: folderPath)
+                        deleteTarget = nil
+                    }
+                }
+                Button("Cancel", role: .cancel) {
+                    deleteTarget = nil
+                }
+            } message: {
+                Text("You can restore it for 30 days. The copy on Google Drive is kept.")
             }
-        } message: {
-            Text("You can restore it for 30 days. The copy on Google Drive is kept.")
-        }
     }
 
     @ViewBuilder
