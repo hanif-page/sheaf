@@ -1,0 +1,143 @@
+name: CI — Sheaf iOS (macOS Xcode & XCUITest)
+
+on:
+  push:
+    branches:
+      - main
+      - "stage/**"
+      - "factory/**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-ios-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-simulator-tests:
+    name: Build, Unit Tests & XCUITest (iOS Simulator)
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Install XcodeGen and generate Sheaf.xcodeproj
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Resolve available iOS Simulator destination
+        id: sim
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True)
+          data = json.loads(raw)
+          devices_by_runtime = data.get("devices", {})
+
+          ios_runtimes = sorted(
+              [rt for rt in devices_by_runtime.keys() if "iOS" in rt and devices_by_runtime[rt]],
+              reverse=True,
+          )
+          if not ios_runtimes:
+              print("No available iOS simulator runtimes found!", file=sys.stderr)
+              sys.exit(1)
+
+          chosen = None
+          for rt in ios_runtimes:
+              iphones = [d for d in devices_by_runtime[rt] if d.get("isAvailable") and "iPhone" in d.get("name", "")]
+              if not iphones:
+                  continue
+              # Prefer iPhone 11 if present on this runtime, else newest iPhone
+              for d in iphones:
+                  if d["name"] == "iPhone 11":
+                      chosen = (rt, d)
+                      break
+              if chosen:
+                  break
+              chosen = (rt, iphones[-1])
+              break
+
+          if not chosen:
+              print("No available iPhone simulator device found!", file=sys.stderr)
+              sys.exit(1)
+
+          rt, dev = chosen
+          print(f"Selected simulator: {dev['name']} ({dev['udid']}) on {rt}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"udid={dev['udid']}\n")
+              out.write(f"name={dev['name']}\n")
+          PY
+
+      - name: Boot selected iOS Simulator
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      - name: Run SheafCoreTests and SheafUITests (XCUITest)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Sheaf.xcodeproj \
+            -scheme Sheaf \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath TestResults.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Upload xcresult bundle on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results-${{ github.run_id }}
+          path: TestResults.xcresult
+          retention-days: 7
+
+  build-unsigned-ipa:
+    name: Build Unsigned IPA (SideStore Artifact)
+    needs: ios-simulator-tests
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen and generate Sheaf.xcodeproj
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build unsigned Release Sheaf.app and package Sheaf-unsigned.ipa
+        run: |
+          xcodebuild build \
+            -project Sheaf.xcodeproj \
+            -scheme Sheaf \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Sheaf.app Payload/
+          zip -qry Sheaf-unsigned.ipa Payload
+          ls -lh Sheaf-unsigned.ipa
+
+      - name: Upload unsigned IPA for SideStore
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sheaf-unsigned-ipa
+          path: Sheaf-unsigned.ipa
+          retention-days: 14

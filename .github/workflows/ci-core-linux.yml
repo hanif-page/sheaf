@@ -1,0 +1,84 @@
+name: CI — SheafCore (Linux Swift 6)
+
+on:
+  push:
+    branches:
+      - main
+      - "stage/**"
+      - "factory/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-core-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sheaf-core-linux:
+    name: Swift 6 Core Tests & Static Guards
+    runs-on: ubuntu-24.04
+    container:
+      image: swift:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Run static architecture, plist, hook, and secret checks
+        run: |
+          python3 - <<'PY'
+          import pathlib, plistlib, re, sys
+
+          errors = []
+
+          # 1. Pure SheafCore isolation
+          forbidden = re.compile(r"^\s*import\s+(UIKit|SwiftUI|VisionKit|PDFKit|PhotosUI|CoreImage)\b", re.MULTILINE)
+          for f in pathlib.Path("Sources/SheafCore").rglob("*.swift"):
+              m = forbidden.search(f.read_text(encoding="utf-8", errors="ignore"))
+              if m:
+                  errors.append(f"SheafCore isolation violation in {f}: {m.group(0).strip()}")
+
+          # 2. Design-system hex check
+          raw_hex = re.compile(r'(#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})\b|Color\(\s*hex\s*:)')
+          for f in pathlib.Path("Sources/SheafUI").rglob("*.swift"):
+              if f.name == "SheafColors.swift":
+                  continue
+              for i, line in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+                  if not line.strip().startswith("//") and raw_hex.search(line):
+                      errors.append(f"Raw hex literal in {f}:{i}")
+
+          # 3. Validate tracked plists
+          for p in ["Config/Secrets.example.plist", "Sources/SheafApp/Info.plist"]:
+              with open(p, "rb") as fp:
+                  plistlib.load(fp)
+
+          # 4. Secret leak guard
+          if pathlib.Path("Config/Secrets.plist").exists():
+              errors.append("Config/Secrets.plist must never be committed.")
+          oauth_re = re.compile(r"[0-9]{8,}-[a-zA-Z0-9_-]{16,}\.apps\.googleusercontent\.com")
+          for f in pathlib.Path(".").rglob("*"):
+              if ".git" in f.parts or ".build" in f.parts or not f.is_file():
+                  continue
+              if f.stat().st_size > 512_000:
+                  continue
+              txt = f.read_text(encoding="utf-8", errors="ignore")
+              for m in oauth_re.finditer(txt):
+                  if "REPLACE_WITH" not in m.group(0):
+                      errors.append(f"Real Google OAuth Client ID found in {f}")
+                      break
+
+          if errors:
+              print("\n".join(errors), file=sys.stderr)
+              sys.exit(1)
+          print("All static architecture, plist, and secret guards passed.")
+          PY
+
+      - name: Run Antigravity hook unit tests
+        run: python3 .agents/hooks/test_hooks.py
+
+      - name: Run SheafCore unit tests (Swift 6)
+        run: swift test --enable-code-coverage
