@@ -111,7 +111,7 @@ public struct PageItem: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-public struct DocumentItem: Codable, Equatable, Identifiable, Sendable {
+public struct DocumentItem: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: String
     public var title: String
     public var relativePath: String
@@ -142,7 +142,7 @@ public struct DocumentItem: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-public struct FolderItem: Codable, Equatable, Identifiable, Sendable {
+public struct FolderItem: Codable, Equatable, Hashable, Identifiable, Sendable {
     public let id: String
     public var name: String
     public var relativePath: String
