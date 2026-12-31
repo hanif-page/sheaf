@@ -6,15 +6,29 @@ on:
       - main
       - "stage/**"
       - "factory/**"
+    paths:
+      - "Sources/**"
+      - "Tests/**"
+      - "Package.swift"
+      - "project.yml"
+      - "xtool.yml"
+      - ".github/workflows/ci-ios-macos.yml"
     tags:
       - "v*"
   pull_request:
     branches:
       - main
+    paths:
+      - "Sources/**"
+      - "Tests/**"
+      - "Package.swift"
+      - "project.yml"
+      - "xtool.yml"
+      - ".github/workflows/ci-ios-macos.yml"
   workflow_dispatch:
 
 concurrency:
-  group: ci-ios-macos-${{ github.ref }}
+  group: ci-ios-macos-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:

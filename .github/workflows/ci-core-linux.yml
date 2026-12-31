@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-core-linux-${{ github.ref }}
+  group: ci-core-linux-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
