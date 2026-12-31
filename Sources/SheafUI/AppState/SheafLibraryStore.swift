@@ -18,7 +18,7 @@ public final class SheafLibraryStore {
     public var trashItems: [TrashItem] = []
 
     public var sortOption: SortOption = .date
-    public var sortOrder: SortOrder = .descending
+    public var sortOrder: SheafCore.SortOrder = .descending
     public var foldersOnTop: Bool = true
     public var searchQuery: String = ""
     public var recentSearches: [String] = ["bill", "passport"]
