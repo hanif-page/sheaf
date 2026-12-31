@@ -47,7 +47,17 @@ final class SheafAppUITests: XCTestCase {
         app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         captureScreenshot(name: "06-settings")
-        app.buttons["sheaf.settings.licenses"].tap()
+        let licensesButton = app.buttons["Open-Source Licenses"]
+        if !licensesButton.exists {
+            app.swipeUp()
+            sleep(1)
+        }
+        if !licensesButton.exists {
+            app.swipeUp()
+            sleep(1)
+        }
+        XCTAssertTrue(licensesButton.waitForExistence(timeout: 5))
+        licensesButton.tap()
         XCTAssertTrue(app.navigationBars["Open-Source Licenses"].waitForExistence(timeout: 5))
         captureScreenshot(name: "07-licenses")
         app.navigationBars.buttons.element(boundBy: 0).tap()
