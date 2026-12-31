@@ -23,6 +23,7 @@ public struct LibraryView: View {
     @State private var deleteTarget: DocumentItem?
     @State private var moveTargets: [String]?
     @State private var showTrash = false
+    @State private var openedDocument: DocumentItem?
 
     public init(
         store: SheafLibraryStore,
@@ -129,6 +130,9 @@ public struct LibraryView: View {
         }
         .navigationDestination(isPresented: $showTrash) {
             RecentlyDeletedView(store: store)
+        }
+        .navigationDestination(item: $openedDocument) { doc in
+            DocumentViewerView(store: store, document: doc)
         }
         .sheet(isPresented: Binding(
             get: { moveTargets != nil },
@@ -317,6 +321,8 @@ public struct LibraryView: View {
                 } else {
                     selectedPaths.insert(doc.relativePath)
                 }
+            } else {
+                openedDocument = doc
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
