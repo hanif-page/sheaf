@@ -98,6 +98,13 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
+      - name: Start iOS Simulator screen recording
+        run: |
+          mkdir -p artifacts/screenshots
+          nohup xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec=h264 --force artifacts/sheaf-simulator-flow.mp4 > artifacts/record.log 2>&1 &
+          echo "REC_PID=$!" >> "$GITHUB_ENV"
+          sleep 2
+
       - name: Run SheafCoreTests and SheafUITests (XCUITest)
         run: |
           set -o pipefail
@@ -108,6 +115,29 @@ jobs:
             -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO
+
+      - name: Stop recording and export screenshots from xcresult
+        if: always()
+        run: |
+          if [ -n "${REC_PID:-}" ]; then
+            kill -INT "$REC_PID" 2>/dev/null || true
+            sleep 3
+          fi
+          xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot artifacts/screenshots/final-state.png || true
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments \
+              --path TestResults.xcresult \
+              --output-path artifacts/screenshots || true
+          fi
+          ls -lhR artifacts || true
+
+      - name: Upload Simulator screenshots and screen recording video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-media-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 14
 
       - name: Upload xcresult bundle on failure
         if: failure()
