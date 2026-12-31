@@ -2,7 +2,8 @@
 import SwiftUI
 import SheafCore
 
-/// Root container view placeholder replaced incrementally across Stages 3–7.
+/// Root container view — currently hosts the Stage 3 Design System preview.
+/// Stage 4 replaces this with the real Launch / Welcome / Library navigation stack.
 @MainActor
 public struct SheafRootView: View {
     public let isUITesting: Bool
@@ -12,22 +13,7 @@ public struct SheafRootView: View {
     }
 
     public var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                Image(systemName: "doc.viewfinder")
-                    .font(.system(size: 56))
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("sheaf.root.icon")
-                Text(SheafCoreInfo.appName)
-                    .font(.largeTitle.bold())
-                    .accessibilityIdentifier("sheaf.root.title")
-                Text(isUITesting ? "UI Testing Mode Active" : "iOS 26 native setup ready.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("sheaf.root.subtitle")
-            }
-            .padding(24)
-        }
+        DesignSystemPreviewView()
     }
 }
 #endif
